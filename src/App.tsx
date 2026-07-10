@@ -113,8 +113,13 @@ export default function App() {
     }
   };
 
-  const charX = useRef(window.innerWidth / 2);
-  const [charDisplayX, setCharDisplayX] = useState(window.innerWidth / 2);
+  // Character X must be based on the game container width (max 500px, centered),
+  // NOT the full browser window. Otherwise on wide PC screens the character starts
+  // outside the container (overflow:hidden) and stays invisible until face-tracking
+  // repositions it. Center = containerWidth/2 - CHAR_SIZE/2.
+  const getInitialCharX = () => Math.min(window.innerWidth, 500) / 2 - CHAR_SIZE / 2;
+  const charX = useRef(getInitialCharX());
+  const [charDisplayX, setCharDisplayX] = useState(getInitialCharX());
 
   const projectilesRef = useRef<{ id: string, x: number, y: number, isPiercing?: boolean }[]>([]);
   const enemiesRef = useRef<{ id: string, x: number, y: number, type: 'enemy' | 'enemy_blue' | 'enemy_green' | 'obstacle' | 'obstacle_lg' | 'obstacle_sm' | 'yellow_germ', hp: number, sizeMult: number, speedMult: number }[]>([]);
@@ -130,6 +135,23 @@ export default function App() {
   });
 
   const [_ticks, setTicks] = useState(0);
+
+  // Keep the character centered within the actual game container (not the window).
+  // Runs once the game container is mounted (permission granted) and on resize,
+  // so the character is visible even before/without face-tracking on desktop.
+  useEffect(() => {
+    if (!permission) return;
+    const recenter = () => {
+      const container = document.querySelector('.container') as HTMLElement | null;
+      const cw = container ? container.clientWidth : Math.min(window.innerWidth, 500);
+      const x = cw / 2 - CHAR_SIZE / 2;
+      charX.current = x;
+      setCharDisplayX(x);
+    };
+    recenter();
+    window.addEventListener('resize', recenter);
+    return () => window.removeEventListener('resize', recenter);
+  }, [permission]);
 
   // Mediapipe WebCam Setup
   useEffect(() => {
